@@ -3860,6 +3860,44 @@ describe("MatrixClient", function () {
                 });
             });
 
+            it("requests every notification when the set is not limited to highlights", async () => {
+                client.setNotifTimelineSet(client.getNotifTimelineSet()!, { onlyHighlights: false });
+                vi.spyOn(client.http, "authedRequest");
+                const timeline = client.getNotifTimelineSet()!.getLiveTimeline();
+                await client.paginateEventTimeline(timeline, { backwards: true });
+
+                expect(client.http.authedRequest).toHaveBeenCalledWith(Method.Get, "/notifications", {
+                    limit: "30",
+                });
+            });
+
+            describe("isEventForNotifTimelineSet", () => {
+                const notifyingEvent = new MatrixEvent({ event_id: "$call", type: "m.call.invite", content: {} });
+                const highlightEvent = testUtils.mkMessage({
+                    user: "@bob:server.org",
+                    room: "!roomId:server.org",
+                    msg: "I am highlighted banana",
+                    event: true,
+                });
+
+                it("only accepts highlights by default", () => {
+                    expect(client.isEventForNotifTimelineSet(notifyingEvent)).toBe(false);
+                    expect(client.isEventForNotifTimelineSet(highlightEvent)).toBe(true);
+                });
+
+                it("accepts every notifying event when the set is not limited to highlights", () => {
+                    client.setNotifTimelineSet(client.getNotifTimelineSet()!, { onlyHighlights: false });
+                    expect(client.isEventForNotifTimelineSet(notifyingEvent)).toBe(true);
+                    expect(client.isEventForNotifTimelineSet(highlightEvent)).toBe(true);
+                });
+
+                it("accepts nothing without a notification timeline set", () => {
+                    makeClient();
+                    client.setPushRules(pushRules);
+                    expect(client.isEventForNotifTimelineSet(highlightEvent)).toBe(false);
+                });
+            });
+
             it("filters out unsafe notifications", async () => {
                 setNotifsResponse([unsafeNotification, goodNotification, highlightNotification]);
 

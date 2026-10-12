@@ -1918,14 +1918,7 @@ export class SyncApi {
      */
     private processEventsForNotifs(room: Room, timelineEventList: MatrixEvent[]): void {
         // gather our notifications into this.notifEvents
-        if (this.client.getNotifTimelineSet()) {
-            for (const event of timelineEventList) {
-                const pushActions = this.client.getPushActionsForEvent(event);
-                if (pushActions?.notify && pushActions.tweaks?.highlight) {
-                    this.notifEvents.push(event);
-                }
-            }
-        }
+        this.notifEvents.push(...timelineEventList.filter((event) => this.client.isEventForNotifTimelineSet(event)));
     }
 
     private getGuestFilter(): string {

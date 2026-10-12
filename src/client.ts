@@ -1276,6 +1276,7 @@ export class MatrixClient extends TypedEventEmitter<EmittedEvents, ClientEventHa
     protected isGuestAccount = false;
     protected ongoingScrollbacks: { [roomId: string]: { promise?: Promise<Room>; errorTs?: number } } = {};
     protected notifTimelineSet: EventTimelineSet | null = null;
+    protected notifTimelineSetOnlyHighlights = true;
 
     /**
      * Legacy crypto store used for migration from the legacy crypto to the rust crypto
@@ -1944,9 +1945,30 @@ export class MatrixClient extends TypedEventEmitter<EmittedEvents, ClientEventHa
     /**
      * Set the global notification EventTimelineSet
      *
+     * @param set - the notification timeline set
+     * @param opts - options
+     * @param opts.onlyHighlights - whether the set only holds highlights (mentions and keywords) rather than every
+     *     notification. Applies to both live events from sync and events paginated from `/notifications`.
+     *     Defaults to true.
      */
-    public setNotifTimelineSet(set: EventTimelineSet): void {
+    public setNotifTimelineSet(
+        set: EventTimelineSet,
+        { onlyHighlights = true }: { onlyHighlights?: boolean } = {},
+    ): void {
         this.notifTimelineSet = set;
+        this.notifTimelineSetOnlyHighlights = onlyHighlights;
+    }
+
+    /**
+     * Whether a live event belongs in the notification timeline set, according to its push actions
+     *
+     * @param event - the event to check
+     * @returns false if there is no notification timeline set
+     */
+    public isEventForNotifTimelineSet(event: MatrixEvent): boolean {
+        if (!this.notifTimelineSet) return false;
+        const actions = this.getPushActionsForEvent(event);
+        return Boolean(actions?.notify && (actions.tweaks?.highlight || !this.notifTimelineSetOnlyHighlights));
     }
 
     /**
@@ -5132,7 +5154,7 @@ export class MatrixClient extends TypedEventEmitter<EmittedEvents, ClientEventHa
             path = "/notifications";
             params = {
                 limit: (opts.limit ?? 30).toString(),
-                only: "highlight",
+                ...(this.notifTimelineSetOnlyHighlights && { only: "highlight" }),
             };
 
             if (token && token !== "end") {

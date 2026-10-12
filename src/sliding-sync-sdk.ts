@@ -1042,15 +1042,7 @@ export class SlidingSyncSdk {
      */
     private addNotifications(timelineEventList: MatrixEvent[]): void {
         // gather our notifications into this.notifEvents
-        if (!this.client.getNotifTimelineSet()) {
-            return;
-        }
-        for (const timelineEvent of timelineEventList) {
-            const pushActions = this.client.getPushActionsForEvent(timelineEvent);
-            if (pushActions && pushActions.notify && pushActions.tweaks && pushActions.tweaks.highlight) {
-                this.notifEvents.push(timelineEvent);
-            }
-        }
+        this.notifEvents.push(...timelineEventList.filter((event) => this.client.isEventForNotifTimelineSet(event)));
     }
 
     /**
